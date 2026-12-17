@@ -9,6 +9,7 @@
 <link href="https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-700-normal.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-800-normal.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -499,9 +500,10 @@ img.qr,canvas.qr{display:block;margin:0 auto;background:#fff;border-radius:4px;m
       </div>
 
       <div style="display:flex;gap:.6rem;margin-top:1.2rem;flex-wrap:wrap">
-        <button class="btn btn-deep" onclick="resetLaporan()">Reset</button>
-        <button class="btn btn-outline" onclick="exportCSV()">Ekspor CSV</button>
-      </div>
+  <button class="btn btn-deep" onclick="resetLaporan()">Reset</button>
+  <button class="btn btn-outline" onclick="exportCSV()">Ekspor CSV</button>
+  <button class="btn btn-blue" onclick="exportPDF()">Ekspor PDF</button>
+</div>
     </div>
   </section>
 
@@ -1444,6 +1446,126 @@ function resetLaporan(){
     save(); renderLaporan(); renderHistory();
     toast('Laporan harian direset. Pencatatan dimulai dari awal.');
   }
+}
+function exportPDF(){
+  const r = reportData();
+  const today = new Date().toLocaleDateString('id-ID', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+  const jamCetak = new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+  
+  // Buat konten HTML untuk PDF
+  const pdfContent = document.createElement('div');
+  pdfContent.style.cssText = 'font-family:Arial,sans-serif; padding:20px; color:#0A2540;';
+  
+  // Header
+  pdfContent.innerHTML = `
+    <div style="text-align:center; border-bottom:3px solid #007BFF; padding-bottom:15px; margin-bottom:20px;">
+      <h1 style="color:#007BFF; margin:0; font-size:24px;">TOGA MAS UNMUS MERAUKE</h1>
+      <p style="margin:5px 0; font-size:14px; color:#5A7A99;">Sistem Digital Photocopy</p>
+      <h2 style="margin:15px 0 5px 0; font-size:18px;">LAPORAN HARIAN</h2>
+      <p style="margin:5px 0; font-size:13px;">${today} | Dicetak: ${jamCetak} WIT</p>
+    </div>
+    
+    <h3 style="color:#007BFF; border-left:4px solid #007BFF; padding-left:10px; margin-top:20px;">RINGKASAN STATISTIK</h3>
+    <table style="width:100%; border-collapse:collapse; margin:15px 0;">
+      <tr>
+        <td style="border:1px solid #E5E7EB; padding:12px; background:#F7FAFF;">
+          <div style="font-size:11px; color:#5A7A99; text-transform:uppercase; font-weight:bold;">Total Pemasukan</div>
+          <div style="font-size:20px; font-weight:bold; color:#0A2540; margin-top:5px;">${rp(r.total)}</div>
+        </td>
+        <td style="border:1px solid #E5E7EB; padding:12px; background:#F7FAFF;">
+          <div style="font-size:11px; color:#5A7A99; text-transform:uppercase; font-weight:bold;">Jumlah Transaksi</div>
+          <div style="font-size:20px; font-weight:bold; color:#0A2540; margin-top:5px;">${r.jmlTrx}</div>
+        </td>
+        <td style="border:1px solid #E5E7EB; padding:12px; background:#F7FAFF;">
+          <div style="font-size:11px; color:#5A7A99; text-transform:uppercase; font-weight:bold;">Barang Terjual</div>
+          <div style="font-size:20px; font-weight:bold; color:#0A2540; margin-top:5px;">${r.jmlItem}</div>
+        </td>
+        <td style="border:1px solid #E5E7EB; padding:12px; background:#F7FAFF;">
+          <div style="font-size:11px; color:#5A7A99; text-transform:uppercase; font-weight:bold;">Rata-rata/Transaksi</div>
+          <div style="font-size:20px; font-weight:bold; color:#0A2540; margin-top:5px;">${rp(r.avg)}</div>
+        </td>
+      </tr>
+    </table>
+    
+    <h3 style="color:#007BFF; border-left:4px solid #007BFF; padding-left:10px; margin-top:25px;">PEMASUKAN PER KATEGORI</h3>
+    <table style="width:100%; border-collapse:collapse; margin:15px 0;">
+      <thead>
+        <tr style="background:#007BFF; color:white;">
+          <th style="border:1px solid #007BFF; padding:10px; text-align:left;">Kategori</th>
+          <th style="border:1px solid #007BFF; padding:10px; text-align:right;">Pemasukan</th>
+          <th style="border:1px solid #007BFF; padding:10px; text-align:right;">Persentase</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${r.cats.map(c => {
+          const pct = r.total > 0 ? ((r.perCat[c]/r.total)*100).toFixed(1) : 0;
+          return `
+          <tr>
+            <td style="border:1px solid #E5E7EB; padding:10px;">${c}</td>
+            <td style="border:1px solid #E5E7EB; padding:10px; text-align:right; font-weight:bold;">${rp(r.perCat[c])}</td>
+            <td style="border:1px solid #E5E7EB; padding:10px; text-align:right;">${pct}%</td>
+          </tr>`;
+        }).join('')}
+        <tr style="background:#F7FAFF; font-weight:bold;">
+          <td style="border:1px solid #E5E7EB; padding:10px;">TOTAL</td>
+          <td style="border:1px solid #E5E7EB; padding:10px; text-align:right; color:#007BFF;">${rp(r.total)}</td>
+          <td style="border:1px solid #E5E7EB; padding:10px; text-align:right;">100%</td>
+        </tr>
+      </tbody>
+    </table>
+    
+    <h3 style="color:#007BFF; border-left:4px solid #007BFF; padding-left:10px; margin-top:25px;">RINCIAN TRANSAKSI</h3>
+    <table style="width:100%; border-collapse:collapse; margin:15px 0; font-size:12px;">
+      <thead>
+        <tr style="background:#007BFF; color:white;">
+          <th style="border:1px solid #007BFF; padding:8px; text-align:left;">ID Transaksi</th>
+          <th style="border:1px solid #007BFF; padding:8px; text-align:left;">Waktu</th>
+          <th style="border:1px solid #007BFF; padding:8px; text-align:left;">Barang</th>
+          <th style="border:1px solid #007BFF; padding:8px; text-align:center;">Jumlah</th>
+          <th style="border:1px solid #007BFF; padding:8px; text-align:right;">Harga</th>
+          <th style="border:1px solid #007BFF; padding:8px; text-align:right;">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${r.details.map(d => {
+          const b = barang.find(x => x.kode === d.kode_barang);
+          return `
+          <tr>
+            <td style="border:1px solid #E5E7EB; padding:8px;">${d.id_transaksi}</td>
+            <td style="border:1px solid #E5E7EB; padding:8px;">${d.jam || '-'}</td>
+            <td style="border:1px solid #E5E7EB; padding:8px;">${b ? b.nama : d.kode_barang}</td>
+            <td style="border:1px solid #E5E7EB; padding:8px; text-align:center;">${d.jumlah}</td>
+            <td style="border:1px solid #E5E7EB; padding:8px; text-align:right;">${rp(d.harga)}</td>
+            <td style="border:1px solid #E5E7EB; padding:8px; text-align:right; font-weight:bold;">${rp(d.subtotal)}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    
+    <div style="margin-top:40px; text-align:right; font-size:11px; color:#5A7A99; border-top:1px solid #E5E7EB; padding-top:15px;">
+      <p>Dokumen ini dicetak otomatis oleh Sistem Digital Photocopy Toga Mas</p>
+      <p>Universitas Musamus Merauke - Kelompok 2</p>
+    </div>
+  `;
+  
+  // Konfigurasi PDF
+  const opt = {
+    margin: [10, 10, 10, 10],
+    filename: `Laporan-Harian-TogaMas-${TODAY}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+  
+  // Tampilkan loading
+  toast('Membuat PDF...');
+  
+  // Generate PDF
+  html2pdf().set(opt).from(pdfContent).save().then(() => {
+    toast('PDF berhasil diunduh');
+  }).catch(err => {
+    toast('Gagal membuat PDF: ' + err.message, 'err');
+  });
 }
 function exportCSV(){
   const r = reportData();
